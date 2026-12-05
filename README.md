@@ -48,6 +48,9 @@ SSR
   Load side  →  240V kiln element (respect mains safety)
 ```
 
+The above is the original SuperMini/SSR build. **For the Waveshare S3-Matrix build driving the kiln's own
+12 V relays, see [docs/wiring_matrix.md](docs/wiring_matrix.md)** (pins, coil +/- and marked-up photos).
+
 > ⚠️ **240V mains wiring must be done safely.** The SSR load side carries lethal voltage. If you're not confident, get a sparky to do that part.
 
 ---

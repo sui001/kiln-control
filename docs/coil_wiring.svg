@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" font-family="Arial, Helvetica, sans-serif" font-size="16">
+  <!-- Relay coil drive as proven on the bench, 26 Sep 2026. kiln-control b79275a. -->
+  <rect width="1000" height="640" fill="#fbfaf7"/>
+  <text x="30" y="40" font-size="24" font-weight="bold">Kiln relay coil wiring (proven 26 Sep 2026)</text>
+  <text x="30" y="64" fill="#555">ESP32-S3-Matrix -> ULN2003 (low-side switch) -> 3 x Deltrol 275F102C12D, 12 VDC coils in parallel</text>
+
+  <!-- PSU -->
+  <rect x="30" y="110" width="170" height="90" rx="6" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="115" y="140" text-anchor="middle" font-weight="bold">12 V PSU</text>
+  <text x="115" y="162" text-anchor="middle">8.5 A</text>
+  <text x="190" y="128" text-anchor="end" fill="#c22" font-weight="bold">+</text>
+  <text x="190" y="194" text-anchor="end" fill="#222" font-weight="bold">-</text>
+
+  <!-- fuse -->
+  <rect x="250" y="112" width="70" height="26" rx="4" fill="#fff" stroke="#c22" stroke-width="2"/>
+  <text x="285" y="130" text-anchor="middle" font-size="13">fuse 1-2 A</text>
+  <line x1="200" y1="125" x2="250" y2="125" stroke="#c22" stroke-width="4"/>
+
+  <!-- ESP -->
+  <rect x="30" y="300" width="170" height="110" rx="6" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="115" y="330" text-anchor="middle" font-weight="bold">ESP32-S3-Matrix</text>
+  <text x="190" y="362" text-anchor="end">GPIO39</text>
+  <text x="190" y="396" text-anchor="end">GND</text>
+
+  <!-- ULN board -->
+  <rect x="370" y="100" width="230" height="330" rx="6" fill="#e9f3ea" stroke="#1a6b2a" stroke-width="2"/>
+  <text x="485" y="128" text-anchor="middle" font-weight="bold">ULN2003 board</text>
+  <text x="485" y="148" text-anchor="middle" font-size="13" fill="#444">jumper ON (flyback diodes)</text>
+  <text x="380" y="180" font-weight="bold" fill="#c22">"+" header</text>
+  <text x="380" y="215" font-weight="bold">"-" header</text>
+  <text x="380" y="362">IN1 + IN2 + IN3 (tied)</text>
+  <text x="590" y="262" text-anchor="end">JST pin 5 (+V)</text>
+  <text x="590" y="332" text-anchor="end">JST pins 1-3 (OUT1-3)</text>
+  <text x="590" y="280" text-anchor="end" font-size="12" fill="#c22">(same net as "+" header)</text>
+
+  <!-- 12V + : PSU -> fuse -> ULN + -->
+  <polyline points="320,125 345,125 345,175 370,175" fill="none" stroke="#c22" stroke-width="4"/>
+  <!-- PSU - -> ULN - -->
+  <polyline points="200,190 330,190 330,210 370,210" fill="none" stroke="#222" stroke-width="4"/>
+  <!-- ESP GND -> ULN - (common ground) -->
+  <polyline points="200,392 300,392 300,210 330,210" fill="none" stroke="#222" stroke-width="4"/>
+  <circle cx="330" cy="210" r="6" fill="#222"/>
+  <text x="292" y="262" text-anchor="end" font-size="13" fill="#444">common ground</text>
+  <!-- GPIO39 -> IN -->
+  <line x1="200" y1="358" x2="370" y2="358" stroke="#d4a000" stroke-width="4"/>
+
+  <!-- coil + loop -->
+  <polyline points="600,257 650,257 650,200 930,200" fill="none" stroke="#c22" stroke-width="4"/>
+  <text x="748" y="185" fill="#c22" font-weight="bold">coil + loop (via LID SWITCH)</text>
+  <rect x="680" y="188" width="56" height="24" rx="3" fill="#fff3c4" stroke="#b07800" stroke-width="2"/>
+  <text x="708" y="205" text-anchor="middle" font-size="12">lid sw.</text>
+  <!-- coil - loop -->
+  <polyline points="600,327 650,327 650,400 930,400" fill="none" stroke="#222" stroke-width="4"/>
+  <text x="660" y="428" font-weight="bold">coil - loop (switched to ground)</text>
+
+  <!-- three coils -->
+  <g stroke="#7a1f5c" stroke-width="3" fill="#fff">
+    <line x1="780" y1="200" x2="780" y2="270"/><rect x="760" y="270" width="40" height="60"/><line x1="780" y1="330" x2="780" y2="400"/>
+    <line x1="850" y1="200" x2="850" y2="270"/><rect x="830" y="270" width="40" height="60"/><line x1="850" y1="330" x2="850" y2="400"/>
+    <line x1="920" y1="200" x2="920" y2="270"/><rect x="900" y="270" width="40" height="60"/><line x1="920" y1="330" x2="920" y2="400"/>
+  </g>
+  <g font-size="13" text-anchor="middle" fill="#7a1f5c">
+    <text x="780" y="296">coil</text><text x="850" y="296">coil</text><text x="920" y="296">coil</text>
+    <text x="780" y="316" font-size="12">ph 1</text><text x="850" y="316" font-size="12">ph 2</text><text x="920" y="316" font-size="12">ph 3</text>
+  </g>
+
+  <!-- notes -->
+  <g font-size="14" fill="#333">
+    <text x="30" y="480" font-weight="bold">How + and - were decided</text>
+    <text x="30" y="502">We found no + / - marking on the relays. The thin pink wires loop relay to relay as two loops (coils in parallel).</text>
+    <text x="30" y="522">We chose one loop as "+" (to 12 V) and the other as "-" (to ULN OUT1-3); the ULN switches the negative side.</text>
+    <text x="30" y="542">JST pin 5 was confirmed as +V by continuity to the ULN "+" header. All three relays clicked on GPIO39.</text>
+    <text x="30" y="566" fill="#c22" font-weight="bold">Before rewiring: tag the loop that is on 12 V, and reconnect it the same way round.</text>
+    <text x="30" y="586" fill="#c22" font-weight="bold">The lid switch was bypassed for the bench test: it must be back in the coil + loop before any firing.</text>
+    <text x="30" y="606">Thick braided wires are the 240 V element contacts: not part of this circuit.</text>
+  </g>
+  <text x="970" y="630" text-anchor="end" font-size="11" fill="#888">kiln-control b79275a (2026-09-26)</text>
+</svg>
