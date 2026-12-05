@@ -65,3 +65,39 @@ make("uln2003.jpg", "uln2003_annotated.jpg", [
     ((830, 1480), "+  <- 12 V PSU + (via 1-2 A fuse)", RED, 40, [(1300, 865)]),
     ((1050, 140), "jumper ON\n(flyback diodes)", CYAN, 38, [(1295, 680)]),
 ], "ULN2003 driver board")
+
+
+# Close-up of the coil terminals. a/b is a GUESS from the photo: it assumes each relay's left coil
+# terminal sits on one loop and its right one on the other. Which loop is + was never recorded.
+def make_terminals(name, outname, crop, pts):
+    im = Image.open(f"{src}/{name}").convert("RGBA")
+    ov = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    f = F(34)
+    for text, (x, y), col in pts:
+        if "hidden" not in text:  # a hidden terminal gets a note, not a circle on the wrong wire
+            d.ellipse([x - 22, y - 22, x + 22, y + 22], outline=(0, 0, 0), width=10)
+            d.ellipse([x - 22, y - 22, x + 22, y + 22], outline=col, width=5)
+        l, t, r, b = d.textbbox((0, 0), text, font=f)
+        d.rectangle([x - (r - l) / 2 - 8, y + 30, x + (r - l) / 2 + 8, y + 74], fill=(0, 0, 0, 225))
+        d.text((x - (r - l) / 2, y + 32), text, font=f, fill=col)
+    im = Image.alpha_composite(im, ov).crop(crop)
+    w, h = im.size
+    im = im.resize((w * 3 // 2, h * 3 // 2))
+    w, h = im.size
+    ov = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    label(d, (25, 20), "Coil terminals: a / b loops are a GUESS", YEL, 40)
+    label(d, (25, 85), "Which loop is + was not recorded. Before wiring: meter from\n"
+                       "JST pin 5 (+) and from ULN OUT1-3 (-) to each terminal.", WHITE, 30)
+    footer(d, w, h, f"kiln-control {version} | photo 26 Sep 2026")
+    Image.alpha_composite(im, ov).convert("RGB").save(f"{out}/{outname}", quality=88)
+    print(f"{out}/{outname}")
+
+
+A, B, Q = (255, 140, 0), (0, 220, 255), (255, 80, 200)
+make_terminals("coilbox.jpg", "coil_terminals_guess.jpg", (350, 150, 1500, 700), [
+    ("R1 b?", (713, 430), B), ("R1 a?: hidden behind braid", (650, 520), Q),
+    ("R2 a?", (880, 452), A), ("R2 b?", (1073, 452), B),
+    ("R3 a?", (1233, 445), A), ("R3 b?", (1427, 445), B),
+])

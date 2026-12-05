@@ -29,6 +29,13 @@ and `#define`s in `kiln_matrix_controller.ino`.
 - The first tries failed (12 V at the join, 0 V across a coil) because the lid safety switch is in series
   with the coil loop. With it defeated, all three clicked.
 
+![Coil terminals, a/b guess](photos/coil_terminals_guess.jpg)
+
+**a / b above is a GUESS**, made from the photo: it assumes each relay's left coil terminal is on one loop
+and its right one on the other. Relay 1's second terminal is hidden behind the braid. The photo was taken
+before the rewire, so it cannot show which loop went to +. To confirm, with power off, use continuity from
+the wire on JST pin 5 (+) and from the wire on ULN OUT1-3 (-) to each terminal, then update this page.
+
 **Before rewiring:** tag the loop that is on 12 V and put it back the same way round (we never confirmed
 whether the coils care about polarity).
 **Before any firing:** the lid switch must be back in the coil + loop.
