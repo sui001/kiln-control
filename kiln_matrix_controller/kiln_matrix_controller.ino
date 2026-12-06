@@ -1,6 +1,13 @@
 /*
  * PROJECT: Kiln Controller, Waveshare ESP32-S3-Matrix build
- * VERSION: 2.1
+ * VERSION: 2.2
+ *
+ * 2.2: built in USB-OTG (TinyUSB) mode, so opening the serial port no longer
+ *   restarts the board (the S3's hardware USB-serial reset it on some opens).
+ *   Prints the restart reason, and a build version (git commit, date, count of
+ *   uncommitted changes) in the boot banner, `status`, a TFT corner tag and the
+ *   dashboard, which says "updated, reload" when it changes. Build and flash
+ *   with build.ps1, which writes build_version.h.
  *
  * Grown from kiln_sensor_display_v1_5 (v1.6), with the control loop from
  * kiln_controller.ino (v2.0, SuperMini) brought across and reworked for a
@@ -53,10 +60,19 @@
 #include <ESPAsyncWebServer.h>
 #include <AsyncJson.h>
 #include <esp_task_wdt.h>
+#include <esp_system.h>
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
 
-#define VERSION         "2.1"
+#define VERSION         "2.2"
+
+// build_version.h is written by build.ps1 at build time (gitignored):
+//   #define BUILD_VERSION "<short commit> <commit date>[+<uncommitted changes>]"
+#if __has_include("build_version.h")
+  #include "build_version.h"
+#else
+  #define BUILD_VERSION "unknown build"
+#endif
 
 // WiFi credentials live in secrets.h beside this file (gitignored), as
 //   #define WIFI_SSID     "..."
@@ -139,6 +155,7 @@ float currentTemp        = 0;
 float currentSetpoint    = PLACEHOLDER_SETPOINT;
 bool  hasFault            = false;
 String faultDetail        = "";
+const char* restartReason = "?";       // why the board last started, set in setup()
 unsigned long readCount   = 0;
 
 // Median-of-5 spike filter: glitch reads (seen at 7-24 C against a steady
@@ -324,6 +341,10 @@ void drawStaticLayout() {
   tft.setCursor(8, 6);
   tft.println("KILN CONTROLLER");
   tft.drawFastHLine(0, 28, tft.width(), GRID_COLOR);
+  tft.setTextSize(1);
+  tft.setTextColor(ILI9341_DARKGREY);
+  tft.setCursor(tft.width() - 6 * (int)strlen("v" VERSION " " BUILD_VERSION) - 2, 1);
+  tft.print("v" VERSION " " BUILD_VERSION);
   drawGraphFrame();
 }
 
@@ -603,6 +624,8 @@ void handleSerial() {
         stateName(), currentStep + 1, scheduleStepCount,
         currentStep < scheduleStepCount ? schedule_[currentStep].type : "-",
         currentTemp, currentSetpoint, dutyPct, relayOn ? "ON" : "off", pidIntegral);
+      Serial.printf("[status] v%s build %s | up %lus | last restart: %s\n",
+        VERSION, BUILD_VERSION, millis() / 1000UL, restartReason);
     } else if (serialLine.length()) {
       Serial.println("[cmd] unknown. Try: relay on | relay off | start | stop | status");
     }
@@ -1048,6 +1071,11 @@ function connect() {
     let data;
     try { data = JSON.parse(evt.data); } catch(e) { return; }
 
+    if (data.ver) {
+      document.getElementById('verTag').textContent = data.ver;
+      if (!window.pageVer) window.pageVer = data.ver;
+      else if (window.pageVer !== data.ver) document.getElementById('reloadNote').style.display = 'block';
+    }
     document.getElementById('setpointVal').textContent = data.setpoint.toFixed(0) + ' C';
     document.getElementById('runVal').textContent =
       data.state + (data.state === 'RUNNING' ? ' | step ' + data.step + '/' + data.steps + ' ' + data.stepType +
@@ -1077,6 +1105,8 @@ function connect() {
 resizeCanvas();
 connect();
 </script>
+<div id="reloadNote" style="display:none;position:fixed;top:0;left:0;right:0;padding:8px;text-align:center;background:#ffb000;color:#000;font-weight:bold;cursor:pointer" onclick="location.reload()">Firmware updated: reload this page</div>
+<div id="verTag" style="position:fixed;right:6px;bottom:4px;font-size:11px;opacity:0.55"></div>
 </body>
 </html>
 )rawliteral";
@@ -1087,19 +1117,19 @@ void broadcastState() {
   if (ws.count() == 0) return;
   bool active = ctrlState == CTRL_RUNNING || ctrlState == CTRL_COMPLETE;
   unsigned long elapsedMs = active ? (millis() - scheduleStartMs) : 0;
-  char buf[420];
+  char buf[512];
   snprintf(buf, sizeof(buf),
     "{\"temp\":%.2f,\"setpoint\":%.1f,\"fault\":%s,\"faultDetail\":\"%s\","
     "\"running\":%s,\"elapsedMs\":%lu,\"totalMs\":%lu,\"maxTemp\":%.0f,"
     "\"state\":\"%s\",\"step\":%d,\"steps\":%d,\"stepType\":\"%s\",\"waiting\":%s,"
-    "\"duty\":%.1f,\"relay\":%s,\"warn\":\"%s\"}",
+    "\"duty\":%.1f,\"relay\":%s,\"warn\":\"%s\",\"ver\":\"v%s %s\"}",
     currentTemp, currentSetpoint,
     hasFault ? "true" : "false", hasFault ? faultDetail.c_str() : "",
     active ? "true" : "false", elapsedMs, scheduleTotalMs, scheduleMaxTempC,
     stateName(), currentStep + 1, scheduleStepCount,
     currentStep < scheduleStepCount ? schedule_[currentStep].type : "",
     stepWaiting ? "true" : "false",
-    dutyPct, relayOn ? "true" : "false", warnDetail.c_str());
+    dutyPct, relayOn ? "true" : "false", warnDetail.c_str(), VERSION, BUILD_VERSION);
   ws.textAll(buf);
 }
 
@@ -1135,7 +1165,21 @@ void setup() {
   delay(1500);
   pinMode(RELAY_PIN, OUTPUT);
   digitalWrite(RELAY_PIN, LOW);   // relays off before anything else can happen
-  Serial.println("=== gen3d kiln controller (S3-Matrix) v" VERSION " ===");
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   restartReason = "power on"; break;
+    case ESP_RST_SW:        restartReason = "software restart"; break;
+    case ESP_RST_PANIC:     restartReason = "crash (panic)"; break;
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:       restartReason = "watchdog"; break;
+    case ESP_RST_BROWNOUT:  restartReason = "brownout (supply dipped)"; break;
+    case ESP_RST_EXT:       restartReason = "reset pin"; break;
+    case ESP_RST_USB:       restartReason = "USB reset"; break;
+    case ESP_RST_DEEPSLEEP: restartReason = "deep sleep wake"; break;
+    default:                restartReason = "other/unknown"; break;
+  }
+  Serial.println("=== gen3d kiln controller (S3-Matrix) v" VERSION " build " BUILD_VERSION " ===");
+  Serial.printf("last restart: %s\n", restartReason);
   Serial.println("Schedule-driven kiln control: PID, slow relay window, TFT + web dashboard");
   Serial.println("https://github.com/sui001/kiln-control/tree/main/kiln_matrix_controller");
 

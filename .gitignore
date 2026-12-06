@@ -1,2 +1,3 @@
 secrets.h
 build*/
+kiln_matrix_controller/build_version.h
