@@ -1,7 +1,7 @@
 # Build (and optionally flash) kiln_matrix_controller for the Waveshare ESP32-S3-Matrix.
 #
 #   .\build.ps1                     compile only
-#   .\build.ps1 -Upload -Port COM5  compile and flash
+#   .\build.ps1 -Upload -Port COM82 compile and flash
 #   add -FromHwCdc for the one flash that moves a board still running the old
 #   Hardware-CDC build (v2.1 and earlier) onto this TinyUSB build.
 #
@@ -9,7 +9,7 @@
 # which commit it was built from: "<short commit> <commit date>[+<uncommitted changes>]".
 param(
   [switch]$Upload,
-  [string]$Port = "COM5",
+  [string]$Port = "COM82",
   [switch]$FromHwCdc
 )
 $ErrorActionPreference = "Stop"
