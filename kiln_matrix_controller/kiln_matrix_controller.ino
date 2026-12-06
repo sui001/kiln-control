@@ -629,6 +629,8 @@ void handleSerial() {
         currentTemp, currentSetpoint, dutyPct, relayOn ? "ON" : "off", pidIntegral);
       Serial.printf("[status] v%s build %s | up %lus | last restart: %s\n",
         VERSION, BUILD_VERSION, millis() / 1000UL, restartReason);
+      Serial.printf("[status] wifi %s %s\n", WIFI_SSID,
+        WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "NOT connected");
     } else if (serialLine == "schedule") {
       // print the stored schedule, same JSON the dashboard uses
       if (LittleFS.exists(SCHEDULE_FILE_PATH)) {
