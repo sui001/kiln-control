@@ -1,6 +1,9 @@
 /*
  * PROJECT: Kiln Controller, Waveshare ESP32-S3-Matrix build
- * VERSION: 2.2
+ * VERSION: 2.3
+ *
+ * 2.3: `schedule` serial command prints the stored schedule; `schedule [json]`
+ *   sets it (same JSON as the dashboard), so a firing can be set up without WiFi.
  *
  * 2.2: built in USB-OTG (TinyUSB) mode, so opening the serial port no longer
  *   restarts the board (the S3's hardware USB-serial reset it on some opens).
@@ -64,7 +67,7 @@
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
 
-#define VERSION         "2.2"
+#define VERSION         "2.3"
 
 // build_version.h is written by build.ps1 at build time (gitignored):
 //   #define BUILD_VERSION "<short commit> <commit date>[+<uncommitted changes>]"
@@ -606,7 +609,7 @@ void handleSerial() {
   while (Serial.available()) {
     char ch = Serial.read();
     if (ch == '\r') continue;
-    if (ch != '\n') { if (serialLine.length() < 32) serialLine += ch; continue; }
+    if (ch != '\n') { if (serialLine.length() < 600) serialLine += ch; continue; }
     serialLine.trim();
     serialLine.toLowerCase();
     if (serialLine == "relay on" || serialLine == "ssr on") {
@@ -626,8 +629,45 @@ void handleSerial() {
         currentTemp, currentSetpoint, dutyPct, relayOn ? "ON" : "off", pidIntegral);
       Serial.printf("[status] v%s build %s | up %lus | last restart: %s\n",
         VERSION, BUILD_VERSION, millis() / 1000UL, restartReason);
+    } else if (serialLine == "schedule") {
+      // print the stored schedule, same JSON the dashboard uses
+      if (LittleFS.exists(SCHEDULE_FILE_PATH)) {
+        File f = LittleFS.open(SCHEDULE_FILE_PATH, "r");
+        Serial.print("[schedule] ");
+        while (f && f.available()) Serial.write(f.read());
+        if (f) f.close();
+        Serial.println();
+      } else Serial.println("[schedule] none");
+      Serial.printf("[schedule] %d steps, total %lu min, max %.0f C\n",
+        scheduleStepCount, scheduleTotalMs / 60000UL, scheduleMaxTempC);
+    } else if (serialLine.startsWith("schedule ")) {
+      // set the schedule over serial (when WiFi is down), e.g.
+      //   schedule [{"type":"full","temp":600},{"type":"hold","mins":30}]
+      if (ctrlState == CTRL_RUNNING) { Serial.println("[cmd] refused: stop firing first"); }
+      else {
+        JsonDocument doc;
+        DeserializationError e = deserializeJson(doc, serialLine.substring(9));
+        bool ok = !e && doc.is<JsonArray>() && doc.as<JsonArray>().size() > 0 &&
+                  doc.as<JsonArray>().size() <= MAX_SCHEDULE_STEPS;
+        if (ok) for (JsonObject st : doc.as<JsonArray>()) {
+          const char* t = st["type"] | "";
+          if (strcmp(t, "ramp") && strcmp(t, "hold") && strcmp(t, "full") &&
+              strcmp(t, "cool") && strcmp(t, "off")) ok = false;
+          float tc = st["temp"] | 0.0;
+          if (tc < 0 || tc > SAFETY_MAX_TEMP) ok = false;
+        }
+        if (!ok) Serial.printf("[cmd] schedule refused: %s\n", e ? e.c_str() : "bad steps (type ramp/hold/full/cool/off, temp under max)");
+        else {
+          File f = LittleFS.open(SCHEDULE_FILE_PATH, "w");
+          if (f) { serializeJson(doc, f); f.close(); }
+          loadScheduleFromFS();
+          drawRunStatus();
+          Serial.printf("[cmd] schedule saved: %d steps, total %lu min, max %.0f C\n",
+            scheduleStepCount, scheduleTotalMs / 60000UL, scheduleMaxTempC);
+        }
+      }
     } else if (serialLine.length()) {
-      Serial.println("[cmd] unknown. Try: relay on | relay off | start | stop | status");
+      Serial.println("[cmd] unknown. Try: relay on | relay off | start | stop | status | schedule [json]");
     }
     serialLine = "";
   }
